@@ -26,6 +26,7 @@ export function attachInput(canvas, world) {
 
   window.addEventListener('keydown', (event) => {
     const code = event.code;
+    if (code === 'ShiftLeft' || code === 'ShiftRight') world.shiftHeld = true;
     if (KEY_DIRS[code] || code === 'Space') event.preventDefault();
     if (world.shotMode) return;
 
@@ -69,10 +70,11 @@ export function attachInput(canvas, world) {
   });
 
   window.addEventListener('keyup', (event) => {
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') world.shiftHeld = false;
     const dir = KEY_DIRS[event.code];
     if (dir) world.held = world.held.filter((d) => !(d.x === dir.x && d.y === dir.y));
   });
-  window.addEventListener('blur', () => { world.held = []; });
+  window.addEventListener('blur', () => { world.held = []; world.shiftHeld = false; });
 
   canvas.addEventListener('pointerdown', (event) => {
     if (world.shotMode || world.phase !== 'play') return;

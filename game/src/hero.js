@@ -1,6 +1,6 @@
-// The tide-cartographer: coral coat, teal wide-brim hat, satchel and quill.
-// Drawn big and bright in every frame so the eye finds the hero instantly,
-// with a wading bob, squash-and-stretch and a wake ring in the floodwater.
+// The crown-hunter: crimson cape, coral coat, teal wide-brim hat with tiny
+// crown spikes, satchel and quill. Drawn big and bright in every frame so
+// the eye finds the hero instantly, with a running bob and squash-stretch.
 
 export function drawCartographer(ctx, x, y, scale, facing, walkPhase, time) {
   const bob = Math.sin(walkPhase * 2) * 1.6 * scale;
@@ -36,6 +36,17 @@ export function drawCartographer(ctx, x, y, scale, facing, walkPhase, time) {
   ctx.fillStyle = '#3a2a18';
   ctx.fillRect(-7 + legSwing, 15, 8, 4);
   ctx.fillRect(1 - legSwing, 15, 8, 4);
+
+  // Flowing crimson cape behind the coat, rippling as she runs.
+  const capeWave = Math.sin(time * 6 + walkPhase) * 3;
+  ctx.fillStyle = '#c9184a';
+  ctx.beginPath();
+  ctx.moveTo(-4, -10);
+  ctx.quadraticCurveTo(-20 - capeWave, -2, -17 - capeWave, 13);
+  ctx.quadraticCurveTo(-9, 9, -5, 11);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,211,77,0.9)';
+  ctx.beginPath(); ctx.arc(-13 - capeWave * 0.6, 4, 2.2, 0, Math.PI * 2); ctx.fill();
 
   // Coral coat with a gold-trimmed hem.
   ctx.fillStyle = '#ff5d47';
@@ -96,6 +107,12 @@ export function drawCartographer(ctx, x, y, scale, facing, walkPhase, time) {
   ctx.quadraticCurveTo(8, -31, 7, -22); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffd34d';
   ctx.fillRect(-7, -24.5, 14, 2.6);
+  // Tiny crown spikes on the hat band: she came for the Sunken Crown.
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 5 - 2, -24.5); ctx.lineTo(i * 5, -29.5); ctx.lineTo(i * 5 + 2, -24.5);
+    ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
 }
 

@@ -1,4 +1,4 @@
-// CHART & CURRENT — The Drowned Atlas. Boot, the frame loop, and composing
+// EMBERCROWN — Labyrinth of the Sunken Crown. Boot, the frame loop, and composing
 // playfield + chart panel + HUD into the 1280x480 frame. ?shot= stages a
 // deterministic mid-run state for screenshots; ?seed= reshuffles the depths.
 

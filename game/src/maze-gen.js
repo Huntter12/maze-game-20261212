@@ -11,11 +11,11 @@ export const DIRS = [
 ];
 
 export const DEPTHS = [
-  { name: 'The Reading Room', w: 21, h: 13, gates: 1, tide: 95, currents: 4, fragments: 4 },
-  { name: 'Stacks of the Drowned', w: 25, h: 15, gates: 1, tide: 115, currents: 6, fragments: 5 },
-  { name: 'The Sluice Galleries', w: 29, h: 17, gates: 2, tide: 140, currents: 8, fragments: 6 },
-  { name: 'The Sunken Rotunda', w: 33, h: 19, gates: 2, tide: 165, currents: 10, fragments: 7 },
-  { name: 'The Astrolabe Vault', w: 37, h: 21, gates: 2, tide: 195, currents: 12, fragments: 8 },
+  { name: 'Gate of Vines', w: 21, h: 13, gates: 1, tide: 95, currents: 4, fragments: 4, sentinels: 1, gems: 12 },
+  { name: 'Hall of Banners', w: 25, h: 15, gates: 1, tide: 115, currents: 6, fragments: 5, sentinels: 2, gems: 14 },
+  { name: 'The Ember Galleries', w: 29, h: 17, gates: 2, tide: 140, currents: 8, fragments: 6, sentinels: 2, gems: 16 },
+  { name: 'Rotunda of Guardians', w: 33, h: 19, gates: 2, tide: 165, currents: 10, fragments: 7, sentinels: 3, gems: 18 },
+  { name: 'Vault of the Sunken Crown', w: 37, h: 21, gates: 2, tide: 195, currents: 12, fragments: 8, sentinels: 3, gems: 20 },
 ];
 
 export const idx = (maze, x, y) => y * maze.w + x;
@@ -178,11 +178,32 @@ export function generateDepth(depthNumber, seed = 20261212) {
     currents.set(idx(maze, p.x, p.y), { x: p.x, y: p.y, dx: toward.dx, dy: toward.dy });
   }
 
+  // Treasure gems line the corridors (not the solution's first steps), and
+  // stone sentinels wake far from the start: danger you can see coming.
+  const gemPool = [];
+  for (let y = 1; y < maze.h - 1; y++) for (let x = 1; x < maze.w - 1; x++) {
+    if (!isFloor(maze, x, y) || usedTiles.has(idx(maze, x, y))) continue;
+    if (distFromStart[idx(maze, x, y)] < 4) continue;
+    gemPool.push({ x, y });
+  }
+  const gems = shuffleWith(rng, gemPool).slice(0, cfg.gems)
+    .map((g, i) => ({ x: g.x, y: g.y, taken: false, hue: i % 3 }));
+  const sentinelPool = gemPool
+    .filter((g) => distFromStart[idx(maze, g.x, g.y)] > solution.length * 0.45)
+    .sort((a, b) => distFromStart[idx(maze, b.x, b.y)] - distFromStart[idx(maze, a.x, a.y)]);
+  const sentinelSpawns = [];
+  for (const cand of shuffleWith(rng, sentinelPool.slice(0, 24))) {
+    if (sentinelSpawns.length >= cfg.sentinels) break;
+    if (sentinelSpawns.every((o) => Math.abs(o.x - cand.x) + Math.abs(o.y - cand.y) > 5)) {
+      sentinelSpawns.push({ x: cand.x, y: cand.y });
+    }
+  }
+
   let floorCount = 0;
   for (const t of maze.tiles) if (t === 1) floorCount++;
 
   return {
-    cfg, maze, start, exit, solution, gates, keys, fragments, silt, currents,
+    cfg, maze, start, exit, solution, gates, keys, fragments, silt, currents, gems, sentinelSpawns,
     floorCount,
     parTime: Math.round(cfg.tide * 0.68),
     parMoves: Math.round(solution.length * 1.45),

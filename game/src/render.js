@@ -1,7 +1,8 @@
-// Rendering the flooded archive: indigo stone walls with gilt trim, warm
-// parchment corridors where the chart is inked, deep-water dark where it is
-// not, cyan current arrows, brass keys, barred sluice gates and the radiant
-// Astrolabe Door. The route decision is drawn dashed on the water.
+// Rendering the jungle labyrinth: emerald vine walls with gold trim, warm
+// sandstone corridors where the map is found, misty teal where it is not,
+// cyan river arrows, golden keys, barred gates, gems, hunting stone
+// sentinels and the radiant Crown Gate with its EXIT beacon. The route
+// decision is drawn dashed, the breadcrumb trail behind, danger in red.
 
 import { idx, isFloor } from './maze-gen.js';
 import { tileHash } from './rng.js';
@@ -38,7 +39,7 @@ export function screenToTile(world, px, py) {
 
 function drawWall(ctx, world, x, y, sx, sy, cell, seen) {
   const { maze } = world.level;
-  ctx.fillStyle = seen ? '#28325e' : '#101736';
+  ctx.fillStyle = seen ? '#1e6b4a' : '#123f36';
   ctx.fillRect(sx, sy, cell + 1, cell + 1);
   // Stone courses + flecks, stable per tile.
   ctx.fillStyle = seen ? 'rgba(255,255,255,0.055)' : 'rgba(255,255,255,0.03)';
@@ -46,14 +47,14 @@ function drawWall(ctx, world, x, y, sx, sy, cell, seen) {
   const h = tileHash(x, y, 3);
   ctx.fillRect(sx + 4 + h * (cell - 12), sy + 5 + tileHash(x, y, 4) * 10, 5, 3);
   // Gilt trim where stone meets a charted corridor: walls read instantly.
-  ctx.fillStyle = seen ? '#c9a24d' : 'rgba(201,162,77,0.28)';
+  ctx.fillStyle = seen ? '#ffd34d' : 'rgba(255,211,77,0.35)';
   if (isFloor(maze, x, y + 1)) ctx.fillRect(sx, sy + cell - 3, cell, 3);
   if (isFloor(maze, x, y - 1)) ctx.fillRect(sx, sy, cell, 3);
   if (isFloor(maze, x + 1, y)) ctx.fillRect(sx + cell - 3, sy, 3, cell);
   if (isFloor(maze, x - 1, y)) ctx.fillRect(sx, sy, 3, cell);
   // Bookshelf hint: drowned archive spines in some charted walls.
   if (seen && tileHash(x, y, 9) > 0.72) {
-    const cols = ['#7a3b4f', '#2e6b6b', '#8a6a2b', '#44548c'];
+    const cols = ['#ff5d8f', '#ffb340', '#7ee8f7', '#c39bff'];
     for (let i = 0; i < 4; i++) {
       ctx.fillStyle = cols[(i + Math.floor(h * 4)) % 4];
       ctx.fillRect(sx + 6 + i * 7, sy + 9, 5, cell - 20);
@@ -61,15 +62,27 @@ function drawWall(ctx, world, x, y, sx, sy, cell, seen) {
     ctx.fillStyle = 'rgba(255,211,77,0.75)';
     ctx.fillRect(sx + 6, sy + 13, 26, 2);
   }
+  // Jungle vines + blossoms spilling over seen walls.
+  if (seen && tileHash(x, y, 11) > 0.45) {
+    ctx.strokeStyle = 'rgba(64,190,110,0.85)'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(sx + 4 + h * 20, sy);
+    ctx.quadraticCurveTo(sx + 8 + h * 18, sy + cell * 0.4, sx + 5 + h * 22, sy + cell * 0.72);
+    ctx.stroke();
+    ctx.fillStyle = tileHash(x, y, 12) > 0.5 ? '#ff5d8f' : '#ffb340';
+    ctx.beginPath(); ctx.arc(sx + 5 + h * 22, sy + cell * 0.72, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(sx + 5 + h * 22, sy + cell * 0.72, 1.4, 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 function drawFloor(ctx, world, x, y, sx, sy, cell, seen) {
   const i = idx(world.level.maze, x, y);
   if (!seen) {
-    ctx.fillStyle = '#0e4258';
+    ctx.fillStyle = '#2a7d8c';
     ctx.fillRect(sx, sy, cell + 1, cell + 1);
     // Faint wavelets on uncharted water.
-    ctx.strokeStyle = 'rgba(110,205,230,0.34)';
+    ctx.strokeStyle = 'rgba(190,245,255,0.5)';
     ctx.lineWidth = 1.6;
     const off = (tileHash(x, y, 5) * 14 + world.time * 7) % 22;
     ctx.beginPath();
@@ -78,7 +91,7 @@ function drawFloor(ctx, world, x, y, sx, sy, cell, seen) {
     return;
   }
   const silted = world.level.silt.has(i);
-  ctx.fillStyle = silted ? '#c8a06a' : '#ecd9ab';
+  ctx.fillStyle = silted ? '#d9a45b' : '#f7e3ae';
   ctx.fillRect(sx, sy, cell + 1, cell + 1);
   // Parchment grain + a shallow water sheen: charted, but still flooded.
   ctx.fillStyle = 'rgba(160,120,60,0.16)';
@@ -120,8 +133,8 @@ function drawKey(ctx, sx, sy, cell, time) {
   ctx.save();
   ctx.translate(sx + cell / 2, sy + cell / 2 + bobY);
   ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 13;
-  ctx.strokeStyle = '#d99a16'; ctx.lineWidth = 4.4;
-  ctx.beginPath(); ctx.arc(-6, 0, 7, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#d99a16'; ctx.lineWidth = 5.6;
+  ctx.beginPath(); ctx.arc(-7, 0, 8.5, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15, 0); ctx.stroke();
   ctx.lineWidth = 3.6;
   ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(10, 7); ctx.moveTo(15, 0); ctx.lineTo(15, 9); ctx.stroke();
@@ -227,6 +240,99 @@ function drawExitDoor(ctx, sx, sy, cell, time) {
   }
   ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+  // Beacon beam + EXIT sign: the goal reads at thumbnail size.
+  ctx.save();
+  const beam = ctx.createLinearGradient(sx, sy - cell * 2.4, sx, sy);
+  beam.addColorStop(0, 'rgba(255,211,77,0)');
+  beam.addColorStop(1, `rgba(255,211,77,${0.34 + pulse * 0.2})`);
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(sx + cell * 0.32, sy + 4); ctx.lineTo(sx + cell * 0.68, sy + 4);
+  ctx.lineTo(sx + cell * 0.95, sy - cell * 2.4); ctx.lineTo(sx + cell * 0.05, sy - cell * 2.4);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7a2d1e';
+  ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2;
+  const lw = 52, lx = sx + cell / 2 - lw / 2, ly = sy - 24 < PLAY.y + 4 ? sy + cell + 3 : sy - 24;
+  ctx.beginPath(); ctx.roundRect(lx, ly, lw, 20, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffd34d';
+  ctx.font = '800 14px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('★ EXIT', sx + cell / 2, ly + 15);
+  ctx.restore();
+}
+
+const GEM_COLOURS = [['#ff3d71', '#ffb3c9'], ['#12c98a', '#a7f3d0'], ['#7c5cff', '#d6ccff']];
+function drawGem(ctx, gem, sx, sy, cell, time) {
+  const bobY = Math.sin(time * 3.4 + gem.x * 1.3 + gem.y) * 2.6;
+  const [deep, light] = GEM_COLOURS[gem.hue % 3];
+  ctx.save();
+  ctx.translate(sx + cell / 2, sy + cell / 2 + bobY);
+  ctx.shadowColor = deep; ctx.shadowBlur = 11;
+  ctx.fillStyle = deep;
+  ctx.beginPath();
+  ctx.moveTo(0, -11); ctx.lineTo(8, -3); ctx.lineTo(0, 12); ctx.lineTo(-8, -3);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.moveTo(0, -11); ctx.lineTo(8, -3); ctx.lineTo(-8, -3);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(-2.5, -5, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// The stone sentinel: big, grey-green, glowing eyes, a red ! when hunting.
+function drawSentinel(ctx, sen, sx, sy, time) {
+  const bob = Math.abs(Math.sin(sen.phase * 2)) * 2.2;
+  ctx.save();
+  ctx.translate(sx, sy - bob);
+  ctx.fillStyle = 'rgba(4,20,16,0.45)';
+  ctx.beginPath(); ctx.ellipse(0, 19 + bob, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
+  const swing = Math.sin(sen.phase * 2) * 6;
+  ctx.strokeStyle = '#3d4a42'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-6 + swing, 18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, 6); ctx.lineTo(6 - swing, 18); ctx.stroke();
+  // Massive stone torso with carved sun disc.
+  ctx.fillStyle = '#71857a';
+  ctx.beginPath(); ctx.roundRect(-14, -14, 28, 24, 7); ctx.fill();
+  ctx.strokeStyle = '#2e3d33'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#576d5e';
+  ctx.beginPath(); ctx.roundRect(-14, -14, 28, 8, 7); ctx.fill();
+  ctx.fillStyle = sen.alert ? '#ff3d71' : '#ffb340';
+  ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = sen.alert ? 14 : 7;
+  ctx.beginPath(); ctx.arc(0, -1, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#2e3d33';
+  ctx.beginPath(); ctx.arc(0, -1, 2.6, 0, Math.PI * 2); ctx.fill();
+  // Arms like pillars.
+  ctx.strokeStyle = '#4c5f52'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(-14, -9); ctx.lineTo(-19, 6 + swing * 0.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14, -9); ctx.lineTo(19, 6 - swing * 0.6); ctx.stroke();
+  // Head: moss crown, glowing eyes, stone jaw.
+  ctx.fillStyle = '#82997f';
+  ctx.beginPath(); ctx.roundRect(-10, -30, 20, 17, 5); ctx.fill();
+  ctx.strokeStyle = '#2e3d33'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#2e9e5b';
+  ctx.beginPath(); ctx.ellipse(0, -30, 11, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff5d8f';
+  ctx.beginPath(); ctx.arc(-7, -32, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = sen.alert ? '#ff2040' : '#ffd34d';
+  ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(-4.5, -22, 2.7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(4.5, -22, 2.7, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#2e3d33';
+  ctx.fillRect(-5, -16.5, 10, 2.6);
+  if (sen.alert) {
+    const pulse = 1 + Math.sin(time * 8) * 0.16;
+    ctx.translate(0, -44); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#ff2040';
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 15px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('!', 0, 5.5);
+  }
+  ctx.restore();
 }
 
 export function drawPlayfield(ctx, world) {
@@ -237,7 +343,7 @@ export function drawPlayfield(ctx, world) {
   ctx.beginPath();
   ctx.rect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
   ctx.clip();
-  ctx.fillStyle = '#071426';
+  ctx.fillStyle = '#0d3b34';
   ctx.fillRect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
 
   const x0 = Math.max(0, Math.floor(cam.camX) - 1), x1 = Math.min(maze.w - 1, Math.ceil(cam.camX + PLAY.w / cell) + 1);
@@ -283,6 +389,20 @@ export function drawPlayfield(ctx, world) {
     ctx.fillText(String(world.route.length - 1), ts.x, ts.y - 4);
   }
 
+  // Breadcrumb trail already walked: proof of the run, drawn on the floor.
+  if (world.trail && world.trail.length > 1) {
+    ctx.fillStyle = 'rgba(255,93,71,0.75)';
+    world.trail.forEach((p, i) => {
+      if (i % 2) return;
+      const s2 = tileToScreen(cam, p.x + 0.5, p.y + 0.5);
+      ctx.beginPath(); ctx.arc(s2.x, s2.y, 3.2, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  for (const gem of world.level.gems) {
+    if (gem.taken || !world.explored.has(idx(maze, gem.x, gem.y))) continue;
+    const s = tileToScreen(cam, gem.x, gem.y);
+    drawGem(ctx, gem, s.x, s.y, cell, world.time);
+  }
   for (const frag of fragments) {
     if (frag.taken || !world.explored.has(idx(maze, frag.x, frag.y))) continue;
     const s = tileToScreen(cam, frag.x, frag.y);
@@ -324,12 +444,20 @@ export function drawPlayfield(ctx, world) {
   }
   ctx.globalAlpha = 1;
 
+  for (const sen of world.sentinels || []) {
+    if (!world.explored.has(idx(maze, sen.x, sen.y))) continue;
+    const s = tileToScreen(cam, sen.px + 0.5, sen.py + 0.5);
+    drawSentinel(ctx, sen, s.x, s.y, world.time);
+  }
+
   // The hero, bump offset and all.
   const hero = world.hero;
   let hx = hero.px + 0.5, hy = hero.py + 0.5;
   if (hero.bumpT > 0) { hx += hero.bumpDx * hero.bumpT * 0.55; hy += hero.bumpDy * hero.bumpT * 0.55; }
   const hs = tileToScreen(cam, hx, hy);
-  drawCartographer(ctx, hs.x, hs.y - 2, 1.16, hero.facing, hero.walkPhase, world.time);
+  if (!(world.invulnT > 0 && Math.sin(world.time * 18) > 0.2)) {
+    drawCartographer(ctx, hs.x, hs.y - 4, 1.5, hero.facing, hero.walkPhase, world.time);
+  }
 
   // Floaters.
   ctx.textAlign = 'center';
@@ -344,6 +472,15 @@ export function drawPlayfield(ctx, world) {
   }
   ctx.globalAlpha = 1;
 
+  // Danger vignette: red pulse when a sentinel is close.
+  if (world.phase === 'play' && world.danger <= 6) {
+    const a = (0.16 + 0.1 * Math.sin(world.time * 7)) * (1 - world.danger / 8);
+    const grad2 = ctx.createRadialGradient(PLAY.x + PLAY.w / 2, PLAY.y + PLAY.h / 2, PLAY.h * 0.34, PLAY.x + PLAY.w / 2, PLAY.y + PLAY.h / 2, PLAY.w * 0.62);
+    grad2.addColorStop(0, 'rgba(255,32,64,0)');
+    grad2.addColorStop(1, `rgba(255,32,64,${Math.max(0, a)})`);
+    ctx.fillStyle = grad2;
+    ctx.fillRect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
+  }
   // Tide vignette: the water rises at the frame edges as the clock drowns.
   const tideFrac = Math.max(0, Math.min(1, world.tideLeft / world.level.cfg.tide));
   if (tideFrac < 0.32 && world.phase === 'play') {

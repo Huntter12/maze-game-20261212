@@ -1,8 +1,9 @@
-// World state and rules: wading movement with glide, brass keys and sluice
-// gates, currents that shove, silt that slows, ink-burst flares, the tide
-// timer that drowns a slow run, scoring against par, and depth progression.
+// World state and rules: running movement with glide and sprint stamina,
+// golden keys and barred gates, rivers that shove, mud that slows, lantern
+// flares, the countdown, BFS stone sentinels with hearts and knockback,
+// gem combos, scoring against par, three stars, and level progression.
 
-import { generateDepth, idx, isFloor } from './maze-gen.js';
+import { floodDistances, generateDepth, idx, isFloor, shortestPath } from './maze-gen.js';
 import { revealAround } from './chart-map.js';
 import { clearRoute } from './route-ink.js';
 import { sfx } from './audio.js';
@@ -45,6 +46,8 @@ export function createWorld(seed = 20261212) {
     shotMode: false,
     lastDepthResult: null,
     currentsReversed: false,
+    hearts: 3, gemsGot: 0, stamina: 1, sprinting: false,
+    sentinels: [], trail: [], invulnT: 0, danger: 99, combo: 0, comboT: 0,
   };
   startDepth(world, 1, { keepPhase: true });
   return world;
@@ -71,7 +74,14 @@ export function startDepth(world, depth, opts = {}) {
   world.shake = 0;
   world.surgeWarned = false;
   world.currentsReversed = false;
-  world.message = `Depth ${depth}: ${cfg.name}. Find a brass key, open the sluice, reach the Astrolabe Door.`;
+  world.hearts = 3; world.gemsGot = 0; world.stamina = 1; world.sprinting = false;
+  world.trail = [{ x: start.x, y: start.y }]; world.invulnT = 0; world.danger = 99;
+  world.combo = 0; world.comboT = 0;
+  world.sentinels = world.level.sentinelSpawns.map((sp, i) => ({
+    x: sp.x, y: sp.y, px: sp.x, py: sp.y, tx: null, ty: null,
+    home: { ...sp }, speed: 2.5 + depth * 0.28 + i * 0.22, phase: i * 1.7, alert: false,
+  }));
+  world.message = `Level ${depth}: ${cfg.name}. Grab the key, dodge the sentinels, reach the Crown Gate!`;
   world.messageT = 5;
   revealAround(world, start.x, start.y, 3.2);
   if (!opts.keepPhase) world.phase = 'play';
@@ -83,7 +93,8 @@ export function gateAt(world, x, y) {
 
 export function heroSpeed(world) {
   const i = idx(world.level.maze, world.hero.x, world.hero.y);
-  return world.level.silt.has(i) ? 2.6 : 6.2; // tiles per second; silt drags
+  const base = world.level.silt.has(i) ? 2.6 : 6.2; // tiles per second; mud drags
+  return world.sprinting && world.stamina > 0.02 ? base * 1.55 : base;
 }
 
 function splash(world, x, y, n, colour) {
@@ -122,7 +133,7 @@ export function tryStep(world, dx, dy) {
       openGate(world, gate);
     } else {
       hero.bumpT = 0.16; hero.bumpDx = dx; hero.bumpDy = dy;
-      world.message = 'A barred sluice gate. It wants a brass key — chart the dead ends.';
+      world.message = 'LOCKED GATE — it wants a golden key. Search the dead ends!';
       world.messageT = 3;
       sfx.bump();
       return false;
@@ -140,7 +151,7 @@ export function openGate(world, gate) {
   // headwinds and the way back changes under your boots.
   for (const c of world.level.currents.values()) { c.dx = -c.dx; c.dy = -c.dy; }
   world.currentsReversed = !world.currentsReversed;
-  showBanner(world, 'SLUICE OPEN — CURRENT REVERSED', 'Every current arrow in this depth now runs the other way');
+  showBanner(world, 'GATE OPEN — RIVER REVERSED!', 'Every river arrow now runs the other way. The sentinels heard that.');
   splash(world, gate.x + 0.5, gate.y + 0.5, 42, '#9fe8f2');
   splash(world, gate.x + 0.5, gate.y + 0.5, 18, '#ffd34d');
   revealAround(world, gate.x, gate.y, 3.4);
@@ -149,13 +160,13 @@ export function openGate(world, gate) {
 
 export function fireFlare(world) {
   if (world.phase !== 'play' || world.flares <= 0) {
-    if (world.flares <= 0) { world.message = 'No ink-burst flares left this depth.'; world.messageT = 2.2; }
+    if (world.flares <= 0) { world.message = 'No lantern flares left this level.'; world.messageT = 2.2; }
     return false;
   }
   world.flares--;
   const newly = revealAround(world, world.hero.x, world.hero.y, 6.2);
   world.flareRing = { x: world.hero.x + 0.5, y: world.hero.y + 0.5, t: 0 };
-  world.message = `Ink-burst! ${newly} tiles inked onto the chart.`;
+  world.message = `Lantern flare! ${newly} tiles revealed on the map.`;
   world.messageT = 2.6;
   splash(world, world.hero.x + 0.5, world.hero.y + 0.5, 30, '#35d3e8');
   sfx.flare();
@@ -166,6 +177,8 @@ function enterTile(world, prevX, prevY) {
   const hero = world.hero;
   const { maze, exit, keys, fragments, silt, currents } = world.level;
   world.moves++;
+  world.trail.push({ x: hero.x, y: hero.y });
+  if (world.trail.length > 90) world.trail.shift();
   revealAround(world, hero.x, hero.y, 3.2);
   splash(world, hero.x + 0.5, hero.y + 0.85, 5, '#bfeaf2');
   sfx.step();
@@ -174,8 +187,8 @@ function enterTile(world, prevX, prevY) {
     if (!key.taken && key.x === hero.x && key.y === hero.y) {
       key.taken = true;
       world.keysHeld++;
-      addFloater(world, '+1 BRASS SLUICE KEY', hero.x + 0.5, hero.y - 0.2, '#ffd34d');
-      world.message = 'Brass sluice key in hand. Chart a route to the barred gate.';
+      addFloater(world, '★ GOLDEN KEY!', hero.x + 0.5, hero.y - 0.2, '#ffd34d');
+      world.message = 'Golden key in hand — click the locked gate to draw your route!';
       world.messageT = 3.2;
       splash(world, hero.x + 0.5, hero.y + 0.5, 22, '#ffd34d');
       sfx.key();
@@ -186,13 +199,26 @@ function enterTile(world, prevX, prevY) {
       frag.taken = true;
       world.fragmentsGot++;
       world.score += 250;
-      addFloater(world, '+1 CHART FRAGMENT · +250', hero.x + 0.5, hero.y - 0.2, '#35d3e8');
+      addFloater(world, '+1 SUN RELIC · +250', hero.x + 0.5, hero.y - 0.2, '#35d3e8');
       splash(world, hero.x + 0.5, hero.y + 0.5, 20, '#35d3e8');
       sfx.fragment();
     }
   }
+  for (const gem of world.level.gems) {
+    if (!gem.taken && gem.x === hero.x && gem.y === hero.y) {
+      gem.taken = true;
+      world.gemsGot++;
+      world.combo = world.comboT > 0 ? world.combo + 1 : 1;
+      world.comboT = 4;
+      const pts = 100 + (world.combo - 1) * 25;
+      world.score += pts;
+      addFloater(world, world.combo > 1 ? `+${pts}  COMBO x${world.combo}` : `+${pts}`, hero.x + 0.5, hero.y - 0.25, '#ff8fab');
+      splash(world, hero.x + 0.5, hero.y + 0.5, 14, '#ff8fab');
+      sfx.gem();
+    }
+  }
   if (silt.has(idx(maze, hero.x, hero.y))) {
-    world.message = 'Silted dead end — the mud drags and the tide clock keeps running.';
+    world.message = 'Deep mud — it drags your boots while the clock runs.';
     world.messageT = 2.6;
     sfx.silt();
   }
@@ -210,7 +236,7 @@ function enterTile(world, prevX, prevY) {
     if (isFloor(maze, nx, ny) && !(nx === prevX && ny === prevY) && (!gate || gate.open)) {
       hero.tx = nx; hero.ty = ny;
       hero.pushedByCurrent = (hero.pushedByCurrent || 0) + 1;
-      addFloater(world, 'CURRENT!', hero.x + 0.5, hero.y - 0.3, '#35d3e8');
+      addFloater(world, 'RIVER PUSH!', hero.x + 0.5, hero.y - 0.3, '#35d3e8');
       sfx.current();
     }
   }
@@ -237,6 +263,9 @@ export function completeDepth(world) {
     parTime: world.level.parTime,
     parMoves: world.level.parMoves,
     beatPar: world.elapsed <= world.level.parTime && world.moves <= world.level.parMoves,
+    gems: world.gemsGot, gemsTotal: world.level.gems.length, hearts: world.hearts,
+    stars: 1 + (world.elapsed <= world.level.parTime ? 1 : 0)
+      + (world.gemsGot >= Math.ceil(world.level.gems.length * 0.6) && world.hearts >= 2 ? 1 : 0),
   };
   clearRoute(world);
   splash(world, world.hero.x + 0.5, world.hero.y + 0.5, 60, '#ffd34d');
@@ -262,9 +291,14 @@ export function updateWorld(world, dt) {
 
   world.elapsed += dt;
   world.tideLeft -= dt;
+  if (world.invulnT > 0) world.invulnT -= dt;
+  if (world.comboT > 0) { world.comboT -= dt; if (world.comboT <= 0) world.combo = 0; }
+  world.sprinting = !!world.shiftHeld && world.hero.tx !== null && world.stamina > 0.02;
+  world.stamina = Math.max(0, Math.min(1, world.stamina + (world.sprinting ? -dt * 0.42 : dt * 0.3)));
+  updateSentinels(world, dt);
   if (world.tideLeft <= 20 && !world.surgeWarned) {
     world.surgeWarned = true;
-    showBanner(world, 'TIDE SURGE — 20 SECONDS', 'The archive is drowning. Reach the Astrolabe Door or press R');
+    showBanner(world, '⚠ 20 SECONDS LEFT!', 'The Crown Gate is closing — sprint with SHIFT or press R');
     world.shake = Math.max(world.shake, 0.35);
     sfx.surge();
   }
@@ -311,6 +345,71 @@ export function updateWorld(world, dt) {
     }
   } else {
     hero.walkPhase += dt * 1.6; // idle bob, quill ready
+  }
+}
+
+// Stone sentinels hunt by real BFS pathfinding through the maze. Inside
+// 9 tiles they chase the hero (never through a shut gate); farther away
+// they patrol toward a wandering waypoint. A touch costs a heart and
+// knocks the hero back along the trail; three hearts, then the level ends.
+function updateSentinels(world, dt) {
+  const { maze } = world.level;
+  const blocked = new Set(world.level.gates.filter((g) => !g.open).map((g) => idx(maze, g.x, g.y)));
+  const distToHero = floodDistances(maze, { x: world.hero.x, y: world.hero.y }, blocked);
+  world.danger = 99;
+  for (const sen of world.sentinels) {
+    const d = distToHero[idx(maze, sen.x, sen.y)];
+    if (d >= 0) world.danger = Math.min(world.danger, d);
+    sen.alert = d >= 0 && d <= 9;
+    if (sen.tx === null) {
+      let next = null;
+      if (sen.alert && d > 0) {
+        const path = shortestPath(maze, { x: sen.x, y: sen.y }, { x: world.hero.x, y: world.hero.y }, blocked);
+        if (path && path.length > 1) next = path[1];
+      } else {
+        // Patrol: drift toward home's far side, reversing at dead ends.
+        const opts = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]
+          .map((v) => ({ x: sen.x + v.x, y: sen.y + v.y }))
+          .filter((q) => isFloor(maze, q.x, q.y) && !blocked.has(idx(maze, q.x, q.y))
+            && !(q.x === sen.prevX && q.y === sen.prevY));
+        if (opts.length) next = opts[Math.floor(world.time * 0.7 + sen.phase * 3) % opts.length];
+        else if (sen.prevX !== undefined) next = { x: sen.prevX, y: sen.prevY };
+      }
+      if (next) { sen.prevX = sen.x; sen.prevY = sen.y; sen.tx = next.x; sen.ty = next.y; }
+    }
+    if (sen.tx !== null) {
+      const sp = sen.alert ? sen.speed : sen.speed * 0.55;
+      const dx = sen.tx - sen.px, dy = sen.ty - sen.py;
+      const dist = Math.hypot(dx, dy), step = sp * dt;
+      sen.phase += dt * sp * 1.6;
+      if (step >= dist) { sen.x = sen.tx; sen.y = sen.ty; sen.px = sen.x; sen.py = sen.y; sen.tx = null; sen.ty = null; }
+      else { sen.px += (dx / dist) * step; sen.py += (dy / dist) * step; }
+    }
+    // Catch check on smooth positions.
+    if (world.invulnT <= 0 && world.phase === 'play'
+        && Math.hypot(sen.px - world.hero.px, sen.py - world.hero.py) < 0.55) {
+      world.hearts--;
+      world.invulnT = 2.2;
+      world.shake = 0.8;
+      world.combo = 0; world.comboT = 0;
+      splash(world, world.hero.x + 0.5, world.hero.y + 0.5, 36, '#ff3d71');
+      sfx.hurt();
+      if (world.hearts <= 0) {
+        world.phase = 'drowned';
+        clearRoute(world);
+        sfx.lose();
+        return;
+      }
+      addFloater(world, `CAUGHT! ${world.hearts} ♥ LEFT`, world.hero.x + 0.5, world.hero.y - 0.4, '#ff3d71');
+      showBanner(world, 'SENTINEL CAUGHT YOU!', `${world.hearts} hearts left — sprint away with SHIFT`);
+      // Knockback: hero reappears 6 trail steps back, sentinel returns home.
+      const back = world.trail[Math.max(0, world.trail.length - 7)] || world.level.start;
+      world.hero.x = back.x; world.hero.y = back.y;
+      world.hero.px = back.x; world.hero.py = back.y;
+      world.hero.tx = null; world.hero.ty = null;
+      clearRoute(world);
+      sen.x = sen.home.x; sen.y = sen.home.y; sen.px = sen.x; sen.py = sen.y; sen.tx = null; sen.ty = null;
+    }
   }
 }
 

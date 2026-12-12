@@ -42,6 +42,21 @@ function seedParticles(world, cx, cy, colours, n = 26) {
   }
 }
 
+function poseSentinel(world, tile, alert = true) {
+  const sen = world.sentinels[0];
+  if (!sen) return;
+  sen.x = tile.x; sen.y = tile.y; sen.px = tile.x; sen.py = tile.y;
+  sen.tx = null; sen.ty = null; sen.alert = alert; sen.phase = 1.2;
+  revealAround(world, tile.x, tile.y, 2.4);
+}
+function poseRun(world, heroIndex, solution) {
+  world.trail = solution.slice(Math.max(0, heroIndex - 26), heroIndex + 1).map((q) => ({ ...q }));
+  world.hearts = 3; world.stamina = 0.72;
+  world.gemsGot = Math.min(9, world.level.gems.length - 3);
+  world.level.gems.slice(0, world.gemsGot).forEach((g) => { g.taken = true; });
+  for (const g of world.level.gems) if (!g.taken) revealAround(world, g.x, g.y, 1.6);
+}
+
 export function stageShot(world, name) {
   world.shotMode = true;
   world.time = 2.6;
@@ -71,7 +86,11 @@ export function stageShot(world, name) {
     world.elapsed = world.level.cfg.tide - world.tideLeft;
     world.route = findInkRoute(world, gate);
     world.waypoint = { x: gate.x, y: gate.y };
-    world.message = 'Second sluice ahead — brass key in hand. Follow the ink route.';
+    poseRun(world, heroIndex, solution);
+    poseSentinel(world, solution[Math.max(0, heroIndex - 3)]);
+    world.danger = 3;
+    world.floaters = [{ text: '+175  COMBO x4', x: world.hero.x + 0.5, y: world.hero.y - 0.5, t: 0.2, colour: '#ff8fab' }];
+    world.message = 'Golden key in hand — sentinel behind you. Follow the route!';
     world.messageT = 99;
     seedParticles(world, world.hero.x + 0.5, world.hero.y + 0.8, ['#bfeaf2', '#7ee8f7'], 12);
   } else if (name === 'gate') {
@@ -96,7 +115,10 @@ export function stageShot(world, name) {
     const beyond = solution[Math.min(solution.length - 1, gateIndex + 11)];
     world.route = findInkRoute(world, beyond);
     world.waypoint = { ...beyond };
-    world.banner = { text: 'SLUICE OPEN — CURRENT REVERSED', sub: 'Every current arrow in this depth now runs the other way', t: 0.6 };
+    poseRun(world, gateIndex, solution);
+    poseSentinel(world, solution[Math.max(0, gateIndex - 5)]);
+    world.danger = 5;
+    world.banner = { text: 'GATE OPEN — RIVER REVERSED!', sub: 'Every river arrow now runs the other way. Run!', t: 0.6 };
     world.message = '';
     world.messageT = 0;
     seedParticles(world, gate.x + 0.5, gate.y + 0.5, ['#9fe8f2', '#ffd34d', '#ffffff'], 34);
@@ -124,8 +146,11 @@ export function stageShot(world, name) {
     world.tideLeft = 18.4;
     world.elapsed = world.level.cfg.tide - world.tideLeft;
     world.flareRing = { x: frag.x + 0.5, y: frag.y + 0.5, t: 0.42 };
-    world.floaters = [{ text: '+1 CHART FRAGMENT · +250', x: frag.x + 0.5, y: frag.y - 0.35, t: 0.25, colour: '#35d3e8' }];
-    world.banner = { text: 'TIDE SURGE — 18 SECONDS', sub: 'Ink-burst fired: fresh corridors on the chart. Run for the door!', t: 0.6 };
+    poseRun(world, Math.floor(sol4.length * 0.66), sol4);
+    poseSentinel(world, sol4[Math.max(0, Math.floor(sol4.length * 0.66) - 4)]);
+    world.danger = 4; world.hearts = 2; world.stamina = 0.3;
+    world.floaters = [{ text: '+1 SUN RELIC · +250', x: frag.x + 0.5, y: frag.y - 0.35, t: 0.25, colour: '#35d3e8' }];
+    world.banner = { text: '⚠ 18 SECONDS LEFT!', sub: 'Lantern flare fired — fresh corridors on the map. Sprint for EXIT!', t: 0.6 };
     world.message = '';
     world.messageT = 0;
     seedParticles(world, frag.x + 0.5, frag.y + 0.5, ['#35d3e8', '#ffffff', '#ffd34d'], 30);
@@ -147,6 +172,10 @@ export function stageShot(world, name) {
     world.totalTime = 412.6;
     world.totalMoves = 812;
     world.totalFragments = 22;
+    world.hearts = 3;
+    world.gemsGot = 17;
+    world.level.gems.slice(0, 17).forEach((g) => { g.taken = true; });
+    world.trail = world.level.solution.slice(-30).map((q) => ({ ...q }));
     completeDepth(world); // sets phase 'atlas' + lastDepthResult from staged numbers
     world.message = '';
     world.messageT = 0;

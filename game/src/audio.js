@@ -48,6 +48,8 @@ export const sfx = {
   current() { tone(240, 0.25, 'sine', 0.07, 0, 520); },
   silt() { tone(140, 0.2, 'triangle', 0.06, 0, 80); },
   surge() { tone(659, 0.16, 'square', 0.06); tone(659, 0.16, 'square', 0.06, 0.22); },
+  gem() { tone(1568, 0.1, 'sine', 0.1); tone(2093, 0.16, 'sine', 0.09, 0.05); },
+  hurt() { tone(220, 0.28, 'sawtooth', 0.14, 0, 70); tone(110, 0.34, 'square', 0.1, 0.05, 55); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.34, 'triangle', 0.12, i * 0.13)); },
   lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'triangle', 0.11, i * 0.18)); },
 };

@@ -76,10 +76,10 @@ export function drawChartPanel(ctx, world, panel) {
   ctx.fillStyle = '#f3d98b';
   ctx.font = '700 17px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('THE DROWNED ATLAS', panel.x + panel.w / 2, panel.y + 27);
+  ctx.fillText('LABYRINTH MAP', panel.x + panel.w / 2, panel.y + 27);
   ctx.fillStyle = '#9fc6d8';
   ctx.font = '600 12px Georgia, serif';
-  ctx.fillText(`Depth ${world.depth} · ${world.level.cfg.name} · chart ${chartPercent(world)}% inked`, panel.x + panel.w / 2, panel.y + 45);
+  ctx.fillText(`Level ${world.depth} · ${world.level.cfg.name} · map ${chartPercent(world)}% found`, panel.x + panel.w / 2, panel.y + 45);
 
   const g = chartGeometry(world, panel);
   ctx.fillStyle = '#071426';
@@ -88,7 +88,7 @@ export function drawChartPanel(ctx, world, panel) {
     const i = idx(maze, x, y);
     const seen = world.explored.has(i);
     if (!seen) continue;
-    ctx.fillStyle = maze.tiles[i] === 1 ? '#e8d5a8' : '#2a3560';
+    ctx.fillStyle = maze.tiles[i] === 1 ? '#f2dfae' : '#1e6b4a';
     ctx.fillRect(g.x + x * g.cell, g.y + y * g.cell, g.cell + 0.5, g.cell + 0.5);
   }
   // Silted dead ends inked as brown smudges once found.
@@ -159,6 +159,25 @@ export function drawChartPanel(ctx, world, panel) {
     ctx.font = '700 12px Georgia, serif';
     ctx.fillText('?', ec.x, ec.y + 4);
   }
+  // Gems and sentinels on the map once found.
+  for (const gem of world.level.gems) {
+    if (gem.taken || !world.explored.has(idx(maze, gem.x, gem.y))) continue;
+    const c = centre(gem);
+    ctx.fillStyle = '#ff3d71';
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y - g.cell * 0.4); ctx.lineTo(c.x + g.cell * 0.3, c.y);
+    ctx.lineTo(c.x, c.y + g.cell * 0.4); ctx.lineTo(c.x - g.cell * 0.3, c.y);
+    ctx.closePath(); ctx.fill();
+  }
+  for (const sen of world.sentinels || []) {
+    if (!world.explored.has(idx(maze, sen.x, sen.y))) continue;
+    const c = centre(sen);
+    ctx.fillStyle = '#ff2040';
+    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(4, g.cell * 0.5), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '800 10px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('!', c.x, c.y + 3.5);
+  }
   // Hero dot, coral with a white ring: findable at any size.
   ctx.fillStyle = '#ff5d47';
   ctx.beginPath(); ctx.arc(hc.x, hc.y, Math.max(4, g.cell * 0.52), 0, Math.PI * 2); ctx.fill();
@@ -169,8 +188,8 @@ export function drawChartPanel(ctx, world, panel) {
   ctx.font = '600 11.5px Georgia, serif';
   ctx.textAlign = 'left';
   const legend = [
-    ['#ff5d47', 'you'], ['#ffd34d', 'door'], ['#e2483d', 'sluice gate'],
-    ['#35d3e8', 'fragment'], ['#e8d5a8', 'charted'],
+    ['#ff5d47', 'you'], ['#ffd34d', 'EXIT'], ['#ff2040', 'sentinel'],
+    ['#ff3d71', 'gem'], ['#f2dfae', 'found'],
   ];
   let lx = panel.x + 18;
   for (const [colour, label] of legend) {
@@ -182,8 +201,8 @@ export function drawChartPanel(ctx, world, panel) {
   }
   ctx.fillStyle = '#8fb4c7';
   ctx.font = '600 12px Georgia, serif';
-  ctx.fillText('WASD wade · click chart = ink route · Space flare', panel.x + 18, ly + 22);
-  ctx.fillText('R retry · P pause · M mute · 1–5 depths', panel.x + 18, ly + 40);
+  ctx.fillText('WASD run · SHIFT sprint · click map = route', panel.x + 18, ly + 22);
+  ctx.fillText('Space flare · R retry · P pause · 1–5 levels', panel.x + 18, ly + 40);
   ctx.restore();
 }
 
