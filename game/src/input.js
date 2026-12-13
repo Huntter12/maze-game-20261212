@@ -1,11 +1,12 @@
-// Keyboard and mouse: WASD/arrows wade (any key cancels the ink route),
-// Space/F fires an ink-burst, clicking a charted corridor or the chart panel
-// sets the waypoint, R retries, P pauses, 1-5 revisit unlocked depths.
+// Keyboard and mouse: WASD/arrows drive (any key cancels the route),
+// SPACE turns the rotating plates NOW, F fires a scan pulse, clicking a
+// found corridor or the map panel sets the waypoint, R retries, P pauses,
+// 1-5 revisit unlocked levels.
 
 import { chartTileAt } from './chart-map.js';
 import { clearRoute, setWaypoint } from './route-ink.js';
 import { screenToTile } from './render.js';
-import { fireFlare, PANEL, PLAY, startDepth } from './world.js';
+import { fireScan, PANEL, PLAY, rotatePlates, startDepth } from './world.js';
 import { isMuted, setMuted } from './audio.js';
 
 const KEY_DIRS = {
@@ -34,18 +35,18 @@ export function attachInput(canvas, world) {
       if (code === 'Enter' || code === 'Space') startDepth(world, 1);
       return;
     }
-    if (world.phase === 'depth-complete') {
+    if (world.phase === 'level-complete') {
       if (code === 'Enter' || code === 'Space') startDepth(world, world.depth + 1);
       return;
     }
-    if (world.phase === 'atlas') {
+    if (world.phase === 'champion') {
       if (code === 'Enter' || code === 'Space') {
-        world.score = 0; world.totalTime = 0; world.totalMoves = 0; world.totalFragments = 0;
+        world.score = 0; world.totalTime = 0; world.totalMoves = 0; world.totalCores = 0;
         startDepth(world, 1);
       }
       return;
     }
-    if (world.phase === 'drowned') {
+    if (world.phase === 'failed') {
       if (code === 'KeyR' || code === 'Enter') startDepth(world, world.depth);
       return;
     }
@@ -56,7 +57,8 @@ export function attachInput(canvas, world) {
     if (world.phase !== 'play') return;
     if (code === 'KeyR') { startDepth(world, world.depth); return; }
     if (code === 'KeyM') { setMuted(!isMuted()); return; }
-    if (code === 'Space' || code === 'KeyF') { fireFlare(world); return; }
+    if (code === 'Space') { rotatePlates(world, true); return; }
+    if (code === 'KeyF') { fireScan(world); return; }
     if (/^Digit[1-5]$/.test(code)) {
       const depth = Number(code.slice(5));
       if (depth <= world.unlocked && depth !== world.depth) startDepth(world, depth);
@@ -64,7 +66,7 @@ export function attachInput(canvas, world) {
     }
     const dir = KEY_DIRS[code];
     if (dir) {
-      clearRoute(world); // taking the helm cancels the charted route
+      clearRoute(world); // taking the wheel cancels the plotted route
       if (!world.held.some((d) => d.x === dir.x && d.y === dir.y)) world.held.push(dir);
     }
   });

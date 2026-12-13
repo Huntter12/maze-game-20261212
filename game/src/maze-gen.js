@@ -1,7 +1,10 @@
-// Maze generation for the flooded archive: a carved tile maze with loops,
-// sluice gates on the solution route, brass keys hidden in reachable dead
-// ends, chart fragments worth detouring for, current tiles that shove the
-// hero, and silted dead ends that make a wrong turn cost tide time.
+// Maze generation for the Tiltworks factory floor: a carved tile maze with
+// loops, barred gates on the solution route, keys hidden in reachable dead
+// ends, power cores worth detouring for, conveyor tiles that shove the
+// robot, oil slicks that make a wrong turn cost clock time, and the
+// signature ROTATING PLATES — square sections of the maze itself that turn
+// 90 degrees on a countdown (or when the player hits SPACE), rearranging
+// the corridors under your wheels.
 
 import { makeRng, shuffleWith } from './rng.js';
 
@@ -11,11 +14,11 @@ export const DIRS = [
 ];
 
 export const DEPTHS = [
-  { name: 'Gate of Vines', w: 21, h: 13, gates: 1, tide: 95, currents: 4, fragments: 4, sentinels: 1, gems: 12 },
-  { name: 'Hall of Banners', w: 25, h: 15, gates: 1, tide: 115, currents: 6, fragments: 5, sentinels: 2, gems: 14 },
-  { name: 'The Ember Galleries', w: 29, h: 17, gates: 2, tide: 140, currents: 8, fragments: 6, sentinels: 2, gems: 16 },
-  { name: 'Rotunda of Guardians', w: 33, h: 19, gates: 2, tide: 165, currents: 10, fragments: 7, sentinels: 3, gems: 18 },
-  { name: 'Vault of the Sunken Crown', w: 37, h: 21, gates: 2, tide: 195, currents: 12, fragments: 8, sentinels: 3, gems: 20 },
+  { name: 'Intake Floor', w: 21, h: 13, gates: 1, clock: 110, conveyors: 4, cores: 4, bots: 1, gems: 12, plates: 1, plateSize: 7, rotateEvery: 18 },
+  { name: 'Conveyor Hall', w: 25, h: 15, gates: 1, clock: 130, conveyors: 6, cores: 5, bots: 2, gems: 14, plates: 1, plateSize: 9, rotateEvery: 16 },
+  { name: 'The Turning Gallery', w: 29, h: 17, gates: 2, clock: 155, conveyors: 8, cores: 6, bots: 2, gems: 16, plates: 2, plateSize: 9, rotateEvery: 15 },
+  { name: 'Patrol Works', w: 33, h: 19, gates: 2, clock: 180, conveyors: 10, cores: 7, bots: 3, gems: 18, plates: 2, plateSize: 9, rotateEvery: 14 },
+  { name: 'The Grand Rotator', w: 37, h: 21, gates: 2, clock: 210, conveyors: 12, cores: 8, bots: 3, gems: 20, plates: 2, plateSize: 11, rotateEvery: 13 },
 ];
 
 export const idx = (maze, x, y) => y * maze.w + x;
@@ -27,7 +30,7 @@ export function floorNeighbours(maze, x, y) {
 }
 
 // Breadth-first distances over floor tiles; `blocked` is a Set of tile
-// indexes treated as walls (closed sluice gates).
+// indexes treated as walls (closed barred gates).
 export function floodDistances(maze, from, blocked = new Set()) {
   const dist = new Int32Array(maze.w * maze.h).fill(-1);
   const queue = [from];
@@ -106,8 +109,8 @@ export function generateDepth(depthNumber, seed = 20261212) {
   const distFromStart = floodDistances(maze, start);
   const distToExit = floodDistances(maze, exit);
 
-  // Sluice gates sit on the solution route, in plain corridor tiles, so the
-  // way onward is visibly barred until a brass key is found.
+  // Barred gates sit on the solution route, in plain corridor tiles, so the
+  // way onward is visibly barred until a key is found.
   const gates = [];
   const gateFractions = cfg.gates === 1 ? [0.58] : [0.42, 0.76];
   for (const frac of gateFractions) {
@@ -144,42 +147,42 @@ export function generateDepth(depthNumber, seed = 20261212) {
     usedTiles.add(idx(maze, pick.x, pick.y));
   });
 
-  // Chart fragments reward the other dead ends; the rest silt up.
-  const fragmentPool = shuffleWith(rng, deadEnds.filter((p) => !usedTiles.has(idx(maze, p.x, p.y))));
-  const fragments = fragmentPool.slice(0, cfg.fragments).map((p) => ({ x: p.x, y: p.y, taken: false }));
-  fragments.forEach((f) => usedTiles.add(idx(maze, f.x, f.y)));
-  const silt = new Set(fragmentPool.slice(cfg.fragments).map((p) => idx(maze, p.x, p.y)));
-  // Shallow depths can run out of spare dead ends; silt then pools in the
-  // approach tiles of fragment dead ends, so the detour back still drags.
-  if (silt.size < 3) {
-    for (const frag of fragments) {
-      if (silt.size >= 3) break;
+  // Power cores reward the other dead ends; the rest get oil slicks.
+  const corePool = shuffleWith(rng, deadEnds.filter((p) => !usedTiles.has(idx(maze, p.x, p.y))));
+  const cores = corePool.slice(0, cfg.cores).map((p) => ({ x: p.x, y: p.y, taken: false }));
+  cores.forEach((f) => usedTiles.add(idx(maze, f.x, f.y)));
+  const oil = new Set(corePool.slice(cfg.cores).map((p) => idx(maze, p.x, p.y)));
+  // Shallow levels can run out of spare dead ends; oil then pools in the
+  // approach tiles of core dead ends, so the detour back still drags.
+  if (oil.size < 3) {
+    for (const frag of cores) {
+      if (oil.size >= 3) break;
       const approach = floorNeighbours(maze, frag.x, frag.y)[0];
       if (approach && !onSolution.has(idx(maze, frag.x + approach.x, frag.y + approach.y))) {
-        silt.add(idx(maze, frag.x + approach.x, frag.y + approach.y));
+        oil.add(idx(maze, frag.x + approach.x, frag.y + approach.y));
       }
     }
   }
 
-  // Currents run along straight corridors toward the exit: ride one for a
+  // Conveyors run along straight corridors toward the exit: ride one for a
   // free tile, or fight it on the way back for a key.
-  const currentPool = [];
+  const conveyorPool = [];
   for (let y = 1; y < maze.h - 1; y++) for (let x = 1; x < maze.w - 1; x++) {
     if (!isFloor(maze, x, y) || usedTiles.has(idx(maze, x, y))) continue;
     if (floorNeighbours(maze, x, y).length !== 2) continue;
     if (distFromStart[idx(maze, x, y)] < 5) continue;
-    currentPool.push({ x, y });
+    conveyorPool.push({ x, y });
   }
-  const currents = new Map();
-  for (const p of shuffleWith(rng, currentPool).slice(0, cfg.currents)) {
+  const conveyors = new Map();
+  for (const p of shuffleWith(rng, conveyorPool).slice(0, cfg.conveyors)) {
     const toward = floorNeighbours(maze, p.x, p.y)
       .map((d) => ({ dx: d.x, dy: d.y, d: distToExit[idx(maze, p.x + d.x, p.y + d.y)] }))
       .sort((a, b) => a.d - b.d)[0];
-    currents.set(idx(maze, p.x, p.y), { x: p.x, y: p.y, dx: toward.dx, dy: toward.dy });
+    conveyors.set(idx(maze, p.x, p.y), { x: p.x, y: p.y, dx: toward.dx, dy: toward.dy });
   }
 
-  // Treasure gems line the corridors (not the solution's first steps), and
-  // stone sentinels wake far from the start: danger you can see coming.
+  // Charge cells line the corridors (not the solution's first steps), and
+  // patrol bots wake far from the start: danger you can see coming.
   const gemPool = [];
   for (let y = 1; y < maze.h - 1; y++) for (let x = 1; x < maze.w - 1; x++) {
     if (!isFloor(maze, x, y) || usedTiles.has(idx(maze, x, y))) continue;
@@ -188,14 +191,43 @@ export function generateDepth(depthNumber, seed = 20261212) {
   }
   const gems = shuffleWith(rng, gemPool).slice(0, cfg.gems)
     .map((g, i) => ({ x: g.x, y: g.y, taken: false, hue: i % 3 }));
-  const sentinelPool = gemPool
+  const botPool = gemPool
     .filter((g) => distFromStart[idx(maze, g.x, g.y)] > solution.length * 0.45)
     .sort((a, b) => distFromStart[idx(maze, b.x, b.y)] - distFromStart[idx(maze, a.x, a.y)]);
-  const sentinelSpawns = [];
-  for (const cand of shuffleWith(rng, sentinelPool.slice(0, 24))) {
-    if (sentinelSpawns.length >= cfg.sentinels) break;
-    if (sentinelSpawns.every((o) => Math.abs(o.x - cand.x) + Math.abs(o.y - cand.y) > 5)) {
-      sentinelSpawns.push({ x: cand.x, y: cand.y });
+  const botSpawns = [];
+  for (const cand of shuffleWith(rng, botPool.slice(0, 24))) {
+    if (botSpawns.length >= cfg.bots) break;
+    if (botSpawns.every((o) => Math.abs(o.x - cand.x) + Math.abs(o.y - cand.y) > 4)) {
+      botSpawns.push({ x: cand.x, y: cand.y });
+    }
+  }
+
+  // ROTATING PLATES: square sections of the maze that turn 90 degrees.
+  // A plate never covers the start, the exit or a gate (the run's anchors
+  // stay put), but it must cover a good stretch of the solution route so
+  // every turn visibly rearranges the way through. Orientation 0 is the
+  // carved maze, so the level is always solvable; the player can always
+  // turn the plates back (SPACE, or wait for the countdown).
+  const plates = [];
+  {
+    const size = cfg.plateSize;
+    const anchors = [start, exit, ...gates];
+    const candidates = [];
+    for (let oy = 1; oy + size <= maze.h - 1; oy++) {
+      for (let ox = 1; ox + size <= maze.w - 1; ox++) {
+        const inside = (p) => p.x >= ox && p.x < ox + size && p.y >= oy && p.y < oy + size;
+        if (anchors.some(inside)) continue;
+        const onRoute = solution.filter(inside).length;
+        if (onRoute < size * 0.7 || onRoute > size * 2.4) continue;
+        candidates.push({ x: ox, y: oy, size, onRoute, jitter: rng() });
+      }
+    }
+    // Prefer plates carrying about one plate-width of route, spread apart.
+    candidates.sort((a, b) => (Math.abs(a.onRoute - size * 1.3) - Math.abs(b.onRoute - size * 1.3)) || (a.jitter - b.jitter));
+    for (const cand of candidates) {
+      if (plates.length >= cfg.plates) break;
+      const clash = plates.some((pl) => Math.abs(pl.x - cand.x) < size + 1 && Math.abs(pl.y - cand.y) < size + 1);
+      if (!clash) plates.push({ x: cand.x, y: cand.y, size, turns: 0, id: plates.length });
     }
   }
 
@@ -203,9 +235,9 @@ export function generateDepth(depthNumber, seed = 20261212) {
   for (const t of maze.tiles) if (t === 1) floorCount++;
 
   return {
-    cfg, maze, start, exit, solution, gates, keys, fragments, silt, currents, gems, sentinelSpawns,
+    cfg, maze, start, exit, solution, gates, keys, cores, oil, conveyors, gems, botSpawns, plates,
     floorCount,
-    parTime: Math.round(cfg.tide * 0.68),
+    parTime: Math.round(cfg.clock * 0.68),
     parMoves: Math.round(solution.length * 1.45),
   };
 }

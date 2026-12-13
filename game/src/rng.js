@@ -1,5 +1,5 @@
-// Seeded randomness: every depth is the same flooded archive for every
-// cartographer, so a run can be learned, raced and screenshot-staged.
+// Seeded randomness: every level is the same factory floor for every
+// robot, so a run can be learned, raced and screenshot-staged.
 
 export function makeRng(seed) {
   let state = (seed >>> 0) || 0x9e3779b9;
@@ -20,7 +20,7 @@ export function shuffleWith(rng, list) {
   return out;
 }
 
-// Stable per-tile hash for stone flecks and parchment grain: decoration that
+// Stable per-tile hash for rivets and floor grain: decoration that
 // never flickers between frames and never needs stored state.
 export function tileHash(x, y, salt = 0) {
   let h = (x * 374761393 + y * 668265263 + salt * 2246822519) >>> 0;

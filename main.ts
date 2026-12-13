@@ -1,4 +1,4 @@
-// EMBERCROWN — Labyrinth of the Sunken Crown (Node 22, standard library only).
+// TILTWORKS — The Rotating Maze (Node 22, standard library only).
 // The game is this directory's game/ folder: plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library, no
 // network). This program hands it in: it copies game/ and screenshots/ from

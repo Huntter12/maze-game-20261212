@@ -1,9 +1,11 @@
-// The chart itself: explored corridors are inked onto parchment, the rest
-// stays deep water. The right-hand panel is the atlas page filling in as the
-// hero wades — hero dot, exit star, keys, gates, fragments, ink route and a
-// compass bearing toward the Astrolabe Door.
+// The factory map: found corridors ink onto the panel, the rest stays
+// slate. The right-hand panel fills in as the robot drives — robot dot,
+// EXIT star, keys, gates, cores, charge cells, patrol-bot dots, the dashed
+// route, and the rotating plates outlined in violet and amber so a turn is
+// visible on the map the instant it happens.
 
-import { idx, isFloor } from './maze-gen.js';
+import { idx } from './maze-gen.js';
+import { PLATE_COLOURS, PLATE_NAMES } from './render.js';
 
 export function revealAround(world, cx, cy, radius) {
   const { maze } = world.level;
@@ -36,12 +38,12 @@ export function exitCharted(world) {
   return world.explored.has(idx(maze, exit.x, exit.y));
 }
 
-// Geometry of the chart panel, shared by rendering and mouse clicks.
+// Geometry of the map panel, shared by rendering and mouse clicks.
 export function chartGeometry(world, panel) {
   const { maze } = world.level;
-  const cell = Math.min((panel.w - 28) / maze.w, (panel.h - 118) / maze.h);
+  const cell = Math.min((panel.w - 28) / maze.w, (panel.h - 126) / maze.h);
   const w = cell * maze.w, h = cell * maze.h;
-  return { cell, x: panel.x + (panel.w - w) / 2, y: panel.y + 52 + ((panel.h - 118) - h) / 2, w, h };
+  return { cell, x: panel.x + (panel.w - w) / 2, y: panel.y + 54 + ((panel.h - 126) - h) / 2, w, h };
 }
 
 export function chartTileAt(world, panel, px, py) {
@@ -65,43 +67,56 @@ function star(ctx, x, y, r, points = 8) {
 }
 
 export function drawChartPanel(ctx, world, panel) {
-  const { maze, exit, gates, keys, fragments } = world.level;
+  const { maze, exit, gates, keys, cores, plates } = world.level;
   ctx.save();
-  // Parchment page with a gilt edge.
-  ctx.fillStyle = '#101d33';
-  ctx.strokeStyle = '#c9a24d';
-  ctx.lineWidth = 2;
+  // Cream blueprint panel with a brown edge.
+  ctx.fillStyle = '#fdf6e0';
+  ctx.strokeStyle = '#8a5a2b';
+  ctx.lineWidth = 2.2;
   roundRect(ctx, panel.x, panel.y, panel.w, panel.h, 12);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#f3d98b';
-  ctx.font = '700 17px Georgia, serif';
+  ctx.fillStyle = '#26303c';
+  ctx.font = '800 18px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('LABYRINTH MAP', panel.x + panel.w / 2, panel.y + 27);
-  ctx.fillStyle = '#9fc6d8';
-  ctx.font = '600 12px Georgia, serif';
-  ctx.fillText(`Level ${world.depth} · ${world.level.cfg.name} · map ${chartPercent(world)}% found`, panel.x + panel.w / 2, panel.y + 45);
+  ctx.fillText('FACTORY MAP', panel.x + panel.w / 2, panel.y + 28);
+  ctx.fillStyle = '#7a5a30';
+  ctx.font = '600 12.5px Georgia, serif';
+  ctx.fillText(`Level ${world.depth} · ${world.level.cfg.name} · map ${chartPercent(world)}% found`, panel.x + panel.w / 2, panel.y + 47);
 
   const g = chartGeometry(world, panel);
-  ctx.fillStyle = '#071426';
+  ctx.fillStyle = '#5d7488';
   ctx.fillRect(g.x - 4, g.y - 4, g.w + 8, g.h + 8);
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const i = idx(maze, x, y);
-    const seen = world.explored.has(i);
-    if (!seen) continue;
-    ctx.fillStyle = maze.tiles[i] === 1 ? '#f2dfae' : '#1e6b4a';
+    if (!world.explored.has(i)) continue;
+    ctx.fillStyle = maze.tiles[i] === 1 ? '#fdf3d8' : '#e0523f';
     ctx.fillRect(g.x + x * g.cell, g.y + y * g.cell, g.cell + 0.5, g.cell + 0.5);
   }
-  // Silted dead ends inked as brown smudges once found.
-  ctx.fillStyle = 'rgba(146,104,52,0.85)';
-  for (const i of world.level.silt) {
+  // Oil slicks as dark smudges once found.
+  ctx.fillStyle = 'rgba(38,34,52,0.85)';
+  for (const i of world.level.oil) {
     if (!world.explored.has(i)) continue;
     ctx.fillRect(g.x + (i % maze.w) * g.cell + 1, g.y + Math.floor(i / maze.w) * g.cell + 1, g.cell - 2, g.cell - 2);
   }
   const centre = (p) => ({ x: g.x + (p.x + 0.5) * g.cell, y: g.y + (p.y + 0.5) * g.cell });
 
-  // Ink route mirrored on the chart.
+  // The rotating plates, outlined and labelled on the map.
+  for (const plate of plates) {
+    const colour = PLATE_COLOURS[plate.id % 2];
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(g.x + plate.x * g.cell, g.y + plate.y * g.cell, plate.size * g.cell, plate.size * g.cell);
+    ctx.setLineDash([]);
+    ctx.fillStyle = colour;
+    ctx.font = '800 12px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`⟳${PLATE_NAMES[plate.id]}`, g.x + plate.x * g.cell + 3, g.y + plate.y * g.cell + 14);
+  }
+
+  // Route mirrored on the map.
   if (world.route && world.route.length > 1) {
-    ctx.strokeStyle = '#ff5d47';
+    ctx.strokeStyle = '#ff3d47';
     ctx.lineWidth = Math.max(2, g.cell * 0.28);
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -113,96 +128,102 @@ export function drawChartPanel(ctx, world, panel) {
     ctx.setLineDash([]);
   }
 
-  for (const f of fragments) {
-    if (f.taken || !world.explored.has(idx(maze, f.x, f.y))) continue;
-    const c = centre(f);
-    ctx.fillStyle = '#35d3e8';
+  for (const core of cores) {
+    if (core.taken || !world.explored.has(idx(maze, core.x, core.y))) continue;
+    const c = centre(core);
+    ctx.fillStyle = '#12839c';
     ctx.beginPath();
-    ctx.moveTo(c.x, c.y - g.cell * 0.42); ctx.lineTo(c.x + g.cell * 0.34, c.y);
-    ctx.lineTo(c.x, c.y + g.cell * 0.42); ctx.lineTo(c.x - g.cell * 0.34, c.y);
+    ctx.moveTo(c.x, c.y - g.cell * 0.44); ctx.lineTo(c.x + g.cell * 0.34, c.y);
+    ctx.lineTo(c.x, c.y + g.cell * 0.44); ctx.lineTo(c.x - g.cell * 0.34, c.y);
     ctx.closePath(); ctx.fill();
   }
   for (const k of keys) {
     if (k.taken || !world.explored.has(idx(maze, k.x, k.y))) continue;
     const c = centre(k);
     ctx.fillStyle = '#ffd34d';
-    ctx.beginPath(); ctx.arc(c.x, c.y, g.cell * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8a5d10'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(c.x, c.y, g.cell * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#7a5410';
     ctx.beginPath(); ctx.arc(c.x, c.y, g.cell * 0.17, 0, Math.PI * 2); ctx.fill();
   }
   for (const gate of gates) {
     if (!world.explored.has(idx(maze, gate.x, gate.y))) continue;
     const c = centre(gate);
-    ctx.fillStyle = gate.open ? '#57c785' : '#e2483d';
-    ctx.fillRect(c.x - g.cell * 0.42, c.y - g.cell * 0.42, g.cell * 0.84, g.cell * 0.84);
-    ctx.strokeStyle = '#fff2cf'; ctx.lineWidth = 1.4;
-    ctx.strokeRect(c.x - g.cell * 0.42, c.y - g.cell * 0.42, g.cell * 0.84, g.cell * 0.84);
+    ctx.fillStyle = gate.open ? '#1fae5f' : '#26303c';
+    ctx.fillRect(c.x - g.cell * 0.44, c.y - g.cell * 0.44, g.cell * 0.88, g.cell * 0.88);
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(c.x - g.cell * 0.44, c.y - g.cell * 0.44, g.cell * 0.88, g.cell * 0.88);
   }
 
-  // The Astrolabe Door: a gold star once charted, a bearing needle until then.
+  // EXIT: a green star once found, a bearing needle until then.
   const ec = centre(exit);
   if (exitCharted(world)) {
-    ctx.fillStyle = '#ffd34d';
-    star(ctx, ec.x, ec.y, g.cell * 0.95);
+    ctx.fillStyle = '#1fae5f';
+    star(ctx, ec.x, ec.y, g.cell * 0.98);
     ctx.fill();
-    ctx.strokeStyle = '#8a5d10'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = '#0e6b3c'; ctx.lineWidth = 1.3; ctx.stroke();
   }
   const hc = centre(world.hero);
   if (!exitCharted(world)) {
     const a = bearingToExit(world);
-    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#1fae5f'; ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(hc.x + Math.cos(a) * g.cell * 0.8, hc.y + Math.sin(a) * g.cell * 0.8);
     ctx.lineTo(hc.x + Math.cos(a) * g.cell * 1.7, hc.y + Math.sin(a) * g.cell * 1.7);
     ctx.stroke();
-    ctx.fillStyle = '#ffd34d';
-    ctx.font = '700 12px Georgia, serif';
+    ctx.fillStyle = '#1fae5f';
+    ctx.font = '800 12px Georgia, serif';
+    ctx.textAlign = 'center';
     ctx.fillText('?', ec.x, ec.y + 4);
   }
-  // Gems and sentinels on the map once found.
-  for (const gem of world.level.gems) {
-    if (gem.taken || !world.explored.has(idx(maze, gem.x, gem.y))) continue;
-    const c = centre(gem);
+  for (const cell of world.level.gems) {
+    if (cell.taken || !world.explored.has(idx(maze, cell.x, cell.y))) continue;
+    const c = centre(cell);
     ctx.fillStyle = '#ff3d71';
     ctx.beginPath();
     ctx.moveTo(c.x, c.y - g.cell * 0.4); ctx.lineTo(c.x + g.cell * 0.3, c.y);
     ctx.lineTo(c.x, c.y + g.cell * 0.4); ctx.lineTo(c.x - g.cell * 0.3, c.y);
     ctx.closePath(); ctx.fill();
   }
-  for (const sen of world.sentinels || []) {
-    if (!world.explored.has(idx(maze, sen.x, sen.y))) continue;
-    const c = centre(sen);
+  for (const bot of world.bots || []) {
+    if (!world.explored.has(idx(maze, bot.x, bot.y))) continue;
+    const c = centre(bot);
     ctx.fillStyle = '#ff2040';
-    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(4, g.cell * 0.5), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(4.4, g.cell * 0.52), 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.font = '800 10px Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText('!', c.x, c.y + 3.5);
   }
-  // Hero dot, coral with a white ring: findable at any size.
-  ctx.fillStyle = '#ff5d47';
-  ctx.beginPath(); ctx.arc(hc.x, hc.y, Math.max(4, g.cell * 0.52), 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+  // Robot dot, teal with a white ring.
+  ctx.fillStyle = '#12a594';
+  ctx.beginPath(); ctx.arc(hc.x, hc.y, Math.max(4.6, g.cell * 0.55), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(hc.x, hc.y, 1.9, 0, Math.PI * 2); ctx.fill();
 
-  // Legend + controls under the chart.
-  const ly = panel.y + panel.h - 52;
-  ctx.font = '600 11.5px Georgia, serif';
+  // Legend + controls under the map.
+  const ly = panel.y + panel.h - 54;
+  ctx.font = '700 11.5px Georgia, serif';
   ctx.textAlign = 'left';
   const legend = [
-    ['#ff5d47', 'you'], ['#ffd34d', 'EXIT'], ['#ff2040', 'sentinel'],
-    ['#ff3d71', 'gem'], ['#f2dfae', 'found'],
+    ['#12a594', 'you'], ['#1fae5f', 'EXIT'], ['#ff2040', 'bot'],
+    ['#7c5cff', 'plate'], ['#fdf3d8', 'found'],
   ];
   let lx = panel.x + 18;
   for (const [colour, label] of legend) {
     ctx.fillStyle = colour;
     ctx.fillRect(lx, ly - 9, 10, 10);
-    ctx.fillStyle = '#d7e6ef';
+    ctx.strokeStyle = 'rgba(38,48,60,0.4)'; ctx.lineWidth = 1;
+    ctx.strokeRect(lx, ly - 9, 10, 10);
+    ctx.fillStyle = '#26303c';
     ctx.fillText(label, lx + 14, ly);
     lx += 14 + ctx.measureText(label).width + 12;
   }
-  ctx.fillStyle = '#8fb4c7';
-  ctx.font = '600 12px Georgia, serif';
-  ctx.fillText('WASD run · SHIFT sprint · click map = route', panel.x + 18, ly + 22);
-  ctx.fillText('Space flare · R retry · P pause · 1–5 levels', panel.x + 18, ly + 40);
+  ctx.fillStyle = '#7a5a30';
+  ctx.font = '700 12.5px Georgia, serif';
+  ctx.fillText('WASD drive · SHIFT sprint · click = route', panel.x + 18, ly + 23);
+  ctx.fillStyle = '#7c5cff';
+  ctx.fillText('SPACE = TURN PLATES · F scan · R retry · P pause', panel.x + 18, ly + 42);
   ctx.restore();
 }
 

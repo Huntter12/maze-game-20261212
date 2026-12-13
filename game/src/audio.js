@@ -1,5 +1,5 @@
-// Own WebAudio sounds, no assets: wading steps, key chime, sluice rumble,
-// ink-burst splash, tide warning and the Astrolabe fanfare.
+// Own WebAudio sounds, no assets: wheel steps, key chime, gate rumble,
+// scan-pulse sweep, plate-turn grind, countdown warning beeps and fanfares.
 
 let ctx = null;
 let muted = false;
@@ -38,15 +38,22 @@ export const sfx = {
   step() { tone(180 + Math.random() * 60, 0.07, 'triangle', 0.03, 0, 90); },
   bump() { tone(90, 0.1, 'square', 0.05, 0, 60); },
   key() { tone(880, 0.14, 'sine', 0.12); tone(1318, 0.22, 'sine', 0.12, 0.09); },
-  fragment() { tone(1174, 0.12, 'triangle', 0.1); tone(1568, 0.18, 'triangle', 0.1, 0.07); },
+  core() { tone(1174, 0.12, 'triangle', 0.1); tone(1568, 0.18, 'triangle', 0.1, 0.07); },
   gate() {
     tone(58, 0.7, 'sawtooth', 0.14, 0, 38);
     tone(392, 0.3, 'triangle', 0.08, 0.25);
     tone(587, 0.4, 'triangle', 0.08, 0.42);
   },
-  flare() { tone(300, 0.45, 'sine', 0.12, 0, 1400); },
-  current() { tone(240, 0.25, 'sine', 0.07, 0, 520); },
-  silt() { tone(140, 0.2, 'triangle', 0.06, 0, 80); },
+  scan() { tone(300, 0.45, 'sine', 0.12, 0, 1400); },
+  belt() { tone(240, 0.25, 'sine', 0.07, 0, 520); },
+  rotate() {
+    tone(70, 0.55, 'sawtooth', 0.13, 0, 46);
+    tone(180, 0.4, 'square', 0.05, 0.05, 320);
+    tone(523, 0.18, 'triangle', 0.09, 0.42);
+    tone(784, 0.24, 'triangle', 0.09, 0.54);
+  },
+  warn() { tone(988, 0.1, 'square', 0.07); },
+  oil() { tone(140, 0.2, 'triangle', 0.06, 0, 80); },
   surge() { tone(659, 0.16, 'square', 0.06); tone(659, 0.16, 'square', 0.06, 0.22); },
   gem() { tone(1568, 0.1, 'sine', 0.1); tone(2093, 0.16, 'sine', 0.09, 0.05); },
   hurt() { tone(220, 0.28, 'sawtooth', 0.14, 0, 70); tone(110, 0.34, 'square', 0.1, 0.05, 55); },

@@ -1,6 +1,7 @@
-// EMBERCROWN — Labyrinth of the Sunken Crown. Boot, the frame loop, and composing
-// playfield + chart panel + HUD into the 1280x480 frame. ?shot= stages a
-// deterministic mid-run state for screenshots; ?seed= reshuffles the depths.
+// TILTWORKS — The Rotating Maze. Boot, the frame loop, and composing the
+// isometric factory floor + map panel + HUD into the 1280x480 frame.
+// ?shot= stages a deterministic mid-run state for screenshots; ?seed=
+// reshuffles the factory.
 
 import { drawChartPanel } from './chart-map.js';
 import { drawHud, drawPanels } from './hud.js';
@@ -26,10 +27,10 @@ attachInput(canvas, world);
 window.__game = { world, startDepth, stageShot };
 
 function draw() {
-  // Deep-water backdrop with a soft radial glow behind the archive.
-  const grad = ctx.createRadialGradient(450, 230, 80, 450, 230, 760);
-  grad.addColorStop(0, '#12314f');
-  grad.addColorStop(1, '#050f20');
+  // Warm paper backdrop behind the factory floor and map panel.
+  const grad = ctx.createRadialGradient(450, 230, 80, 450, 230, 780);
+  grad.addColorStop(0, '#f7ead0');
+  grad.addColorStop(1, '#e3c896');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   drawPlayfield(ctx, world);
@@ -38,7 +39,7 @@ function draw() {
   drawPanels(ctx, world);
   const status = document.getElementById('status');
   if (status && !world.shotMode) {
-    status.textContent = `Depth ${world.depth} of 5. Tide ${Math.ceil(world.tideLeft)} seconds. Moves ${world.moves}. Keys ${world.keysHeld}.`;
+    status.textContent = `Level ${world.depth} of 5. Time ${Math.ceil(world.timeLeft)} seconds. Moves ${world.moves}. Keys ${world.keysHeld}. Plates turn in ${Math.ceil(world.rotateIn)} seconds.`;
   }
 }
 
