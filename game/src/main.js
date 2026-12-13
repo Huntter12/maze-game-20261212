@@ -1,14 +1,13 @@
-// TILTWORKS — The Rotating Maze. Boot, the frame loop, and composing the
-// isometric factory floor + map panel + HUD into the 1280x480 frame.
+// FLOODRING — Escape the Rising Ring. Boot, the frame loop, and
+// composing the ring labyrinth + chart panel into the 1280x480 frame.
 // ?shot= stages a deterministic mid-run state for screenshots; ?seed=
-// reshuffles the factory.
+// reshuffles the rings.
 
-import { drawChartPanel } from './chart-map.js';
 import { drawHud, drawPanels } from './hud.js';
 import { attachInput } from './input.js';
 import { drawPlayfield } from './render.js';
 import { stageShot } from './shots.js';
-import { createWorld, PANEL, startDepth, updateWorld, VIEW } from './world.js';
+import { createWorld, startDepth, updateWorld, VIEW } from './world.js';
 
 const canvas = document.getElementById('game');
 canvas.width = VIEW.w;
@@ -22,24 +21,34 @@ const shot = params.get('shot');
 if (shot) stageShot(world, shot);
 attachInput(canvas, world);
 
-// Exposed for headless play-tests: the real world, no test-only back doors
-// in the rules themselves.
+// Exposed for headless play-tests: the real world, no test-only back
+// doors in the rules themselves.
 window.__game = { world, startDepth, stageShot };
 
 function draw() {
-  // Warm paper backdrop behind the factory floor and map panel.
-  const grad = ctx.createRadialGradient(450, 230, 80, 450, 230, 780);
-  grad.addColorStop(0, '#f7ead0');
-  grad.addColorStop(1, '#e3c896');
+  const grad = ctx.createRadialGradient(362, 240, 60, 362, 240, 820);
+  grad.addColorStop(0, '#aee3ff');
+  grad.addColorStop(0.55, '#5db9e8');
+  grad.addColorStop(1, '#1b7fb8');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  // Distant wave scallops on the sea around the disc.
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    const x = 30 + (i * 97) % 600;
+    const y = 24 + ((i * 173) % 430);
+    if (Math.hypot(x - 362, y - 240) < 268) continue;
+    ctx.beginPath();
+    ctx.arc(x, y, 16, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+  }
   drawPlayfield(ctx, world);
-  drawChartPanel(ctx, world, PANEL);
   drawHud(ctx, world);
   drawPanels(ctx, world);
   const status = document.getElementById('status');
   if (status && !world.shotMode) {
-    status.textContent = `Level ${world.depth} of 5. Time ${Math.ceil(world.timeLeft)} seconds. Moves ${world.moves}. Keys ${world.keysHeld}. Plates turn in ${Math.ceil(world.rotateIn)} seconds.`;
+    status.textContent = `Ring ${world.depth} of 5. Flood reaches the gate in ${Math.ceil(world.timeLeft)} seconds. Moves ${world.moves}. Keys ${world.keysHeld} of ${world.level.keys.length}. Hearts ${world.hearts}.`;
   }
 }
 
